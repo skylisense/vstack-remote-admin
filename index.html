@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VstacK 관리자 콘솔</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel-2: #1c232d; --border: #2a323d;
+    --text: #e6edf3; --muted: #8b98a6; --accent: #2dd4bf; --accent-dim: #14b8a6;
+    --good: #3fb950; --warn: #d29922; --bad: #f85149; --shadow: rgba(0,0,0,.4);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f6f8; --panel: #ffffff; --panel-2: #f0f3f6; --border: #d8dee4;
+      --text: #1c2128; --muted: #5b6773; --accent: #0d9488; --accent-dim: #0f766e;
+      --good: #1a7f37; --warn: #9a6700; --bad: #cf222e; --shadow: rgba(140,150,160,.18);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, "Segoe UI", -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px; }
+
+  /* ---- login ---- */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 8px 30px var(--shadow);
+  }
+  .login-card { width: 100%; max-width: 380px; padding: 32px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .brand .dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent);
+    box-shadow: 0 0 12px var(--accent); }
+  .brand h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 22px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 6px;
+    text-transform: uppercase; letter-spacing: .6px; }
+  input[type=text], input[type=email], input[type=password] {
+    width: 100%; padding: 11px 12px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 14px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 9px; padding: 11px 16px;
+    background: var(--accent); color: #06231f; font-weight: 600; transition: filter .15s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: 500; }
+  button.ghost:hover { background: var(--panel-2); filter: none; }
+  button.sm { padding: 6px 10px; font-size: 12px; }
+  .full { width: 100%; margin-top: 20px; }
+  .err { color: var(--bad); font-size: 13px; margin-top: 12px; min-height: 18px; }
+
+  /* ---- app ---- */
+  #app { display: none; }
+  header.top {
+    position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .top-inner { max-width: 1120px; margin: 0 auto; padding: 14px 20px; display: flex;
+    align-items: center; justify-content: space-between; gap: 12px; }
+  .who { color: var(--muted); font-size: 13px; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0; }
+  @media (max-width: 680px) { .metrics { grid-template-columns: 1fr; } }
+  .metric { padding: 18px 20px; }
+  .metric .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .metric .v { font-size: 34px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .metric .v.live { color: var(--accent); }
+  .section { margin: 26px 0; }
+  .section h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .section h2 .pill { font-size: 11px; color: var(--muted); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 20px; padding: 2px 9px; font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  tr:last-child td { border-bottom: none; }
+  td.mono, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .b-connect { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+  .b-disconnect { background: color-mix(in srgb, var(--muted) 22%, transparent); color: var(--muted); }
+  .b-heartbeat { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .b-auth_fail { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
+  .b-other { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+  .empty { padding: 26px; text-align: center; color: var(--muted); font-size: 13px; }
+  .row-actions { display: flex; gap: 8px; }
+  .addbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .addbar input { width: auto; flex: 1; min-width: 140px; }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; padding: 30px 0 10px; }
+  .dimmed { opacity: .5; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="card login-card">
+    <div class="brand"><span class="dot"></span><h1>VstacK 관리자 콘솔</h1></div>
+    <p class="sub">관리자 계정으로 로그인하세요.</p>
+    <form id="loginForm">
+      <label for="email">이메일</label>
+      <input id="email" type="email" autocomplete="username" required />
+      <label for="password">비밀번호</label>
+      <input id="password" type="password" autocomplete="current-password" required />
+      <button class="full" type="submit" id="loginBtn">로그인</button>
+      <button class="full ghost" type="button" id="signupBtn" style="margin-top:10px;">관리자 계정 만들기 (최초 1회)</button>
+      <div class="err" id="loginErr"></div>
+      <p class="sub" style="margin:14px 0 0;font-size:12px;">최초로 만든 계정 1개만 관리자가 됩니다. 이후 계정은 관리자 권한이 없습니다.</p>
+    </form>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="dot"></span><h1>VstacK 관리자 콘솔</h1></div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <span class="who" id="who"></span>
+        <button class="ghost sm" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="metrics">
+      <div class="card metric"><div class="k">활성 세션</div><div class="v live" id="mActive">–</div></div>
+      <div class="card metric"><div class="k">오늘 접속</div><div class="v" id="mToday">–</div></div>
+      <div class="card metric"><div class="k">등록 계정</div><div class="v" id="mAccounts">–</div></div>
+    </div>
+
+    <div class="section">
+      <h2>활성 세션 <span class="pill" id="activeCount">0</span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>세션</th><th>클라이언트</th><th>호스트</th><th>경로</th><th>마지막 신호</th></tr></thead>
+          <tbody id="activeBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>작업 내역 <span class="pill">최근 200건 · 5초마다 갱신</span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>시각</th><th>이벤트</th><th>대상</th><th>호스트</th><th>경로</th><th>세부</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>계정 관리 <span class="pill" id="accCount">0</span></h2>
+      <div class="addbar">
+        <input id="accEmail" type="email" placeholder="이메일" />
+        <input id="accLabel" type="text" placeholder="이름/메모 (선택)" />
+        <button class="sm" id="accAdd">계정 추가</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>이메일</th><th>이름</th><th>상태</th><th>생성일</th><th>관리</th></tr></thead>
+          <tbody id="accBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="foot">© 2026 SevenStar Mobility Co., Ltd. · VstacK Remote One</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // 공개 anon 키 — 클라에 박혀도 안전(RLS가 실제 방어선). service_role은 절대 여기 두지 않음.
+  const SUPABASE_URL = "https://ckvxqfnuzwxztbgtluqn.supabase.co";
+  const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNrdnhxZm51end4enRiZ3RsdXFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzQ4MDUsImV4cCI6MjEwMDQxMDgwNX0.SROAebJme7SR9Qz6olegkWIWbx2AK1dmAGY3qLMQULQ";
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  const $ = (id) => document.getElementById(id);
+  const ACTIVE_WINDOW_MS = 90 * 1000; // 이 시간 내 신호가 있으면 활성으로 간주
+
+  let pollTimer = null;
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function ago(iso) {
+    const d = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (d < 60) return Math.floor(d) + "초 전";
+    if (d < 3600) return Math.floor(d / 60) + "분 전";
+    if (d < 86400) return Math.floor(d / 3600) + "시간 전";
+    return Math.floor(d / 86400) + "일 전";
+  }
+  function badgeClass(ev) {
+    if (ev === "connect") return "b-connect";
+    if (ev === "disconnect") return "b-disconnect";
+    if (ev === "heartbeat") return "b-heartbeat";
+    if (ev === "auth_fail") return "b-auth_fail";
+    return "b-other";
+  }
+
+  // ---- auth ----
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginErr").textContent = "";
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("email").value.trim(), password: $("password").value });
+    if (error) { $("loginErr").textContent = "로그인 실패: " + error.message; return; }
+    await enterApp();
+  });
+  $("signupBtn").addEventListener("click", async () => {
+    $("loginErr").textContent = "";
+    const email = $("email").value.trim(), pw = $("password").value;
+    if (!email || !pw) { $("loginErr").textContent = "이메일과 비밀번호를 입력하세요."; return; }
+    const { data, error } = await sb.auth.signUp({ email, password: pw });
+    if (error) { $("loginErr").textContent = "가입 실패: " + error.message; return; }
+    if (!data.session) {
+      $("loginErr").textContent = "가입됨. 이메일 확인이 켜져 있으면, 확인 메일 클릭 후 로그인하세요.";
+      return;
+    }
+    await enterApp();  // 최초 가입자는 트리거로 자동 관리자 → 바로 진입
+  });
+  $("logoutBtn").addEventListener("click", async () => {
+    await sb.auth.signOut();
+    if (pollTimer) clearInterval(pollTimer);
+    $("app").style.display = "none";
+    $("login").style.display = "grid";
+  });
+
+  async function enterApp() {
+    const { data: { user } } = await sb.auth.getUser();
+    if (!user) return;
+    $("who").textContent = user.email;
+    $("login").style.display = "none";
+    $("app").style.display = "block";
+    await refresh();
+    pollTimer = setInterval(refresh, 5000);
+  }
+
+  // ---- data ----
+  async function refresh() {
+    const { data: log, error } = await sb.from("audit_log")
+      .select("at,event,session_id,actor,host_name,transport,detail")
+      .order("at", { ascending: false }).limit(200);
+    if (error) { console.warn(error); return; }
+    renderAudit(log || []);
+    renderActive(log || []);
+    await renderAccounts();
+  }
+
+  function renderAudit(rows) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let todayCount = 0;
+    const body = $("auditBody");
+    if (!rows.length) { body.innerHTML = `<tr><td colspan="6" class="empty">아직 기록이 없습니다.</td></tr>`; }
+    else {
+      body.innerHTML = rows.map(r => {
+        if (r.event === "connect" && new Date(r.at) >= today) todayCount++;
+        return `<tr>
+          <td class="mono">${esc(new Date(r.at).toLocaleString("ko-KR"))}</td>
+          <td><span class="badge ${badgeClass(r.event)}">${esc(r.event)}</span></td>
+          <td>${esc(r.actor)}</td><td>${esc(r.host_name)}</td>
+          <td class="mono">${esc(r.transport)}</td><td>${esc(r.detail)}</td></tr>`;
+      }).join("");
+    }
+    $("mToday").textContent = todayCount;
+  }
+
+  function renderActive(rows) {
+    // 세션별 최신 이벤트로 활성 판정: 최근 신호가 있고 disconnect로 끝나지 않은 것.
+    const bySession = new Map();
+    for (const r of rows) {
+      if (!r.session_id) continue;
+      if (!bySession.has(r.session_id)) bySession.set(r.session_id, r); // rows는 내림차순 → 첫 게 최신
+    }
+    const now = Date.now();
+    const active = [];
+    for (const [sid, latest] of bySession) {
+      if (latest.event === "disconnect") continue;
+      if (now - new Date(latest.at).getTime() > ACTIVE_WINDOW_MS) continue;
+      active.push({ sid, ...latest });
+    }
+    $("mActive").textContent = active.length;
+    $("activeCount").textContent = active.length;
+    const body = $("activeBody");
+    body.innerHTML = active.length
+      ? active.map(a => `<tr>
+          <td class="mono">${esc(a.sid).slice(0, 12)}</td>
+          <td>${esc(a.actor)}</td><td>${esc(a.host_name)}</td>
+          <td class="mono">${esc(a.transport)}</td><td>${esc(ago(a.at))}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty">현재 활성 세션이 없습니다.</td></tr>`;
+  }
+
+  async function renderAccounts() {
+    const { data, error } = await sb.from("accounts")
+      .select("id,email,label,enabled,created_at").order("created_at", { ascending: false });
+    if (error) { console.warn(error); return; }
+    const rows = data || [];
+    $("mAccounts").textContent = rows.length;
+    $("accCount").textContent = rows.length;
+    const body = $("accBody");
+    body.innerHTML = rows.length ? rows.map(a => `<tr class="${a.enabled ? "" : "dimmed"}">
+      <td>${esc(a.email)}</td><td>${esc(a.label)}</td>
+      <td><span class="badge ${a.enabled ? "b-connect" : "b-disconnect"}">${a.enabled ? "활성" : "비활성"}</span></td>
+      <td class="mono">${esc(new Date(a.created_at).toLocaleDateString("ko-KR"))}</td>
+      <td class="row-actions">
+        <button class="ghost sm" data-toggle="${a.id}" data-en="${a.enabled}">${a.enabled ? "비활성화" : "활성화"}</button>
+        <button class="ghost sm" data-del="${a.id}">삭제</button>
+      </td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty">등록된 계정이 없습니다.</td></tr>`;
+
+    body.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+      await sb.from("accounts").update({ enabled: b.dataset.en !== "true" }).eq("id", b.dataset.toggle);
+      renderAccounts();
+    });
+    body.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      if (!confirm("이 계정을 삭제할까요?")) return;
+      await sb.from("accounts").delete().eq("id", b.dataset.del);
+      renderAccounts();
+    });
+  }
+
+  $("accAdd").addEventListener("click", async () => {
+    const email = $("accEmail").value.trim();
+    if (!email) return;
+    const { error } = await sb.from("accounts").insert({ email, label: $("accLabel").value.trim() || null });
+    if (error) { alert("추가 실패: " + error.message); return; }
+    $("accEmail").value = ""; $("accLabel").value = "";
+    renderAccounts();
+  });
+
+  // 이미 로그인돼 있으면 바로 진입.
+  sb.auth.getSession().then(({ data: { session } }) => { if (session) enterApp(); });
+</script>
+</body>
+</html>
