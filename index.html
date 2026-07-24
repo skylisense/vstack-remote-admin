@@ -107,9 +107,7 @@
       <label for="password">비밀번호</label>
       <input id="password" type="password" autocomplete="current-password" required />
       <button class="full" type="submit" id="loginBtn">로그인</button>
-      <button class="full ghost" type="button" id="signupBtn" style="margin-top:10px;">관리자 계정 만들기 (최초 1회)</button>
       <div class="err" id="loginErr"></div>
-      <p class="sub" style="margin:14px 0 0;font-size:12px;">최초로 만든 계정 1개만 관리자가 됩니다. 이후 계정은 관리자 권한이 없습니다.</p>
     </form>
   </div>
 </div>
@@ -211,18 +209,6 @@
       email: $("email").value.trim(), password: $("password").value });
     if (error) { $("loginErr").textContent = "로그인 실패: " + error.message; return; }
     await enterApp();
-  });
-  $("signupBtn").addEventListener("click", async () => {
-    $("loginErr").textContent = "";
-    const email = $("email").value.trim(), pw = $("password").value;
-    if (!email || !pw) { $("loginErr").textContent = "이메일과 비밀번호를 입력하세요."; return; }
-    const { data, error } = await sb.auth.signUp({ email, password: pw });
-    if (error) { $("loginErr").textContent = "가입 실패: " + error.message; return; }
-    if (!data.session) {
-      $("loginErr").textContent = "가입됨. 이메일 확인이 켜져 있으면, 확인 메일 클릭 후 로그인하세요.";
-      return;
-    }
-    await enterApp();  // 최초 가입자는 트리거로 자동 관리자 → 바로 진입
   });
   $("logoutBtn").addEventListener("click", async () => {
     await sb.auth.signOut();
